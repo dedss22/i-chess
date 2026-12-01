@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070B14">
+  <title>i.chess — Xadrez gratuito com a I.Amigo</title>
+  <meta name="description" content="Xadrez 100% gratuito contra a I.Amigo com motor Stockfish WASM no navegador e Coach tático em tempo real.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/chessground/chessground.base.css">
+  <link rel="stylesheet" href="vendor/chessground/chessground.cburnett.css">
+  <link rel="stylesheet" href="styles/ichess.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-title">i.chess</span>
+        <span class="brand-sub" data-i18n="brandSub">Xadrez gratuito com a I.Amigo</span>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="sr-only" for="mobile-level-select" data-i18n="levelLabel">Nível</label>
+        <select id="mobile-level-select" class="mobile-level-select" aria-label="Nível do oponente">
+          <option value="beginner">Iniciante ~600</option>
+          <option value="intermediate">Intermediário ~1200</option>
+          <option value="advanced">Avançado ~1800+</option>
+        </select>
+
+        <div class="lang-switch" role="group" aria-label="Idioma">
+          <button type="button" class="lang-btn is-active" data-lang="pt" aria-pressed="true">PT</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+
+        <button type="button" id="btn-sound" class="icon-btn" aria-pressed="true" aria-label="Alternar som" title="Som">
+          <svg class="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="icon-sound-off hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button type="button" id="btn-new-mobile" class="mobile-new-btn" data-i18n="newShort">Nova</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Board & Match Controls -->
+      <section class="board-column" aria-label="Tabuleiro de xadrez">
+        <!-- Mobile Compact I.Amigo Banner (1st fold) -->
+        <button type="button" id="mobile-coach-banner" class="mobile-coach-banner" aria-expanded="false">
+          <div class="iamigo-orb iamigo-orb--sm" id="orb-mobile" data-state="neutral" aria-hidden="true">
+            <span class="iamigo-orb-ring"></span>
+            <span class="iamigo-orb-core"></span>
+          </div>
+          <div class="mobile-coach-body">
+            <div class="mobile-coach-head">
+              <span class="coach-name">I.Amigo</span>
+              <span id="coach-badge-mobile" class="coach-badge" data-badge="ai">Coach IA</span>
+            </div>
+            <p id="coach-text-mobile" class="mobile-coach-text">Pronta para jogar! Faça seu lance ou toque em "Qual o melhor lance?".</p>
+          </div>
+          <span class="mobile-coach-chevron" aria-hidden="true">▾</span>
+        </button>
+
+        <!-- Opponent Bar -->
+        <div class="player-bar player-bar--top">
+          <div class="player-id">
+            <span class="color-pip" id="pip-top" data-color="black"></span>
+            <span class="player-name" id="name-top">I.Amigo</span>
+            <span class="player-rating" id="rating-top">~600</span>
+            <span id="bot-thinking-pill" class="thinking-pill hidden" data-i18n="thinking">pensando…</span>
+          </div>
+          <div class="player-captures">
+            <span id="captured-top" class="captured-list" aria-label="Peças capturadas"></span>
+            <span id="material-top" class="material-diff"></span>
+          </div>
+        </div>
+
+        <!-- Board + Optional Eval Bar -->
+        <div class="board-stage">
+          <div id="eval-bar-wrap" class="eval-bar-wrap" aria-label="Barra de avaliação">
+            <div class="eval-bar">
+              <div id="eval-fill" class="eval-fill" style="height: 50%;"></div>
+            </div>
+            <span id="eval-label" class="eval-label">0.0</span>
+          </div>
+
+          <div class="board-frame">
+            <div id="chessboard" class="cg-board-host" role="application" aria-label="Tabuleiro"></div>
+
+            <!-- Promotion Modal -->
+            <div id="promo-modal" class="promo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="promo-title">
+              <div class="promo-card">
+                <p id="promo-title" class="promo-title" data-i18n="promoTitle">Escolha a promoção</p>
+                <div class="promo-grid">
+                  <button type="button" class="promo-choice" data-piece="q" aria-label="Dama">
+                    <span class="promo-glyph" data-role="q">♛</span>
+                    <span data-i18n="pieceQ">Dama</span>
+                  </button>
+                  <button type="button" class="promo-choice" data-piece="r" aria-label="Torre">
+                    <span class="promo-glyph" data-role="r">♜</span>
+                    <span data-i18n="pieceR">Torre</span>
+                  </button>
+                  <button type="button" class="promo-choice" data-piece="b" aria-label="Bispo">
+                    <span class="promo-glyph" data-role="b">♝</span>
+                    <span data-i18n="pieceB">Bispo</span>
+                  </button>
+                  <button type="button" class="promo-choice" data-piece="n" aria-label="Cavalo">
+                    <span class="promo-glyph" data-role="n">♞</span>
+                    <span data-i18n="pieceN">Cavalo</span>
+                  </button>
+                </div>
+                <button type="button" id="promo-cancel" class="promo-cancel" data-i18n="cancel">Cancelar</button>
+              </div>
+            </div>
+
+            <!-- Game Status Banner -->
+            <div id="board-status-banner" class="board-status-banner hidden" role="status">
+              <span id="board-status-text"></span>
+              <button type="button" id="btn-status-new" class="status-new-btn" data-i18n="playAgain">Jogar outra</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Player Bar -->
+        <div class="player-bar player-bar--bottom">
+          <div class="player-id">
+            <span class="color-pip" id="pip-bottom" data-color="white"></span>
+            <span class="player-name" id="name-bottom" data-i18n="youLabel">Você</span>
+            <span id="turn-pill" class="turn-pill" data-i18n="yourTurn">Sua vez</span>
+          </div>
+          <div class="player-captures">
+            <span id="captured-bottom" class="captured-list" aria-label="Peças capturadas"></span>
+            <span id="material-bottom" class="material-diff"></span>
+          </div>
+        </div>
+
+        <!-- Desktop Action Controls -->
+        <div class="desktop-actions">
+          <div class="action-group">
+            <button type="button" id="btn-undo" class="action-btn" data-i18n="undo">Desfazer</button>
+            <button type="button" id="btn-flip" class="action-btn" data-i18n="flip">Girar</button>
+            <button type="button" id="btn-new" class="action-btn action-btn--subtle" data-i18n="newGame">Nova partida</button>
+          </div>
+          <div class="nav-group" role="group" aria-label="Navegação de lances">
+            <button type="button" id="btn-nav-first" class="nav-btn" aria-label="Início">|&lt;</button>
+            <button type="button" id="btn-nav-prev" class="nav-btn" aria-label="Lance anterior">&lt;</button>
+            <button type="button" id="btn-nav-next" class="nav-btn" aria-label="Próximo lance">&gt;</button>
+            <button type="button" id="btn-nav-last" class="nav-btn" aria-label="Posição atual">&gt;|</button>
+          </div>
+        </div>
+
+        <!-- Mobile Thumb-Zone Dock (1st fold) -->
+        <div class="mobile-dock" aria-label="Controles rápidos">
+          <div class="mobile-dock-primary">
+            <label class="coach-switch-pill" for="coach-toggle-mobile">
+              <input type="checkbox" id="coach-toggle-mobile" class="switch-input">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-label" data-i18n="coachShort">Coach</span>
+            </label>
+            <button type="button" id="btn-best-move-mobile" class="btn-best-move btn-best-move--mobile">
+              <span class="spark-icon" aria-hidden="true">✦</span>
+              <span data-i18n="bestMoveBtn">Qual o melhor lance?</span>
+            </button>
+          </div>
+          <div class="mobile-dock-secondary">
+            <button type="button" id="btn-undo-mobile" class="dock-btn" data-i18n="undo">Desfazer</button>
+            <button type="button" id="btn-flip-mobile" class="dock-btn" data-i18n="flip">Girar</button>
+            <button type="button" id="btn-moves-mobile" class="dock-btn dock-btn--moves">
+              <span data-i18n="movesBtn">Lances</span>
+              <span id="moves-count-badge" class="moves-count-badge">0</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Coach I.Amigo & Analysis (Desktop) -->
+      <aside class="coach-column" aria-label="Painel Coach I.Amigo">
+        <!-- Settings Card -->
+        <section class="panel-card settings-card">
+          <div class="setting-row">
+            <span class="setting-label" data-i18n="playAsLabel">Jogar de</span>
+            <div class="segmented" id="color-selector" role="group" aria-label="Cor das peças">
+              <button type="button" class="seg-btn is-active" data-color="white" data-i18n="colorWhite">Brancas</button>
+              <button type="button" class="seg-btn" data-color="black" data-i18n="colorBlack">Pretas</button>
+              <button type="button" class="seg-btn" data-color="random" data-i18n="colorRandom">Aleatório</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-label" data-i18n="levelLabel">Nível</span>
+            <div class="segmented" id="level-selector" role="group" aria-label="Nível do oponente">
+              <button type="button" class="seg-btn is-active" data-level="beginner" data-i18n="lvlBeginner">Iniciante ~600</button>
+              <button type="button" class="seg-btn" data-level="intermediate" data-i18n="lvlIntermediate">Interm. ~1200</button>
+              <button type="button" class="seg-btn" data-level="advanced" data-i18n="lvlAdvanced">Avançado ~1800+</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Coach I.Amigo Card -->
+        <section class="panel-card coach-card">
+          <div class="coach-header">
+            <div class="coach-identity">
+              <div class="iamigo-orb" id="orb-desktop" data-state="neutral" aria-hidden="true">
+                <span class="iamigo-orb-ring"></span>
+                <span class="iamigo-orb-core"></span>
+              </div>
+              <div>
+                <div class="coach-title-row">
+                  <h1 class="coach-title">I.Amigo Coach</h1>
+                  <span id="coach-badge-desktop" class="coach-badge" data-badge="ai">Coach IA</span>
+                </div>
+                <p id="engine-status-line" class="engine-status-line" data-i18n="engineLoading">Iniciando Stockfish…</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="coach-toggles">
+            <label class="toggle-row" for="coach-toggle-desktop">
+              <span class="toggle-copy">
+                <strong data-i18n="coachModeLabel">Modo Dicas / Coach</strong>
+                <small data-i18n="coachModeHint">Avalia seus lances e avisa erros</small>
+              </span>
+              <span class="switch-wrap">
+                <input type="checkbox" id="coach-toggle-desktop" class="switch-input">
+                <span class="switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <label class="toggle-mini" for="eval-toggle-desktop">
+              <input type="checkbox" id="eval-toggle-desktop" class="switch-input" checked>
+              <span class="switch-track" aria-hidden="true"></span>
+              <span data-i18n="evalBarLabel">Eval</span>
+            </label>
+          </div>
+
+          <button type="button" id="btn-best-move" class="btn-best-move">
+            <span class="spark-icon" aria-hidden="true">✦</span>
+            <span data-i18n="bestMoveBtn">Qual o melhor lance?</span>
+          </button>
+
+          <div id="coach-bubble" class="coach-bubble" aria-live="polite">
+            <p id="coach-text-desktop">Pronta para jogar! Escolha seu nível e faça o primeiro lance — ou peça uma dica a qualquer momento.</p>
+          </div>
+
+          <form id="coach-question-form" class="coach-ask-form">
+            <label class="sr-only" for="coach-question-input" data-i18n="askLabel">Perguntar ao Coach</label>
+            <input id="coach-question-input" type="text" maxlength="160" autocomplete="off" placeholder="Pergunte sobre a posição atual…" data-i18n-placeholder="askPlaceholder">
+            <button type="submit" id="btn-ask-coach" class="ask-send-btn" data-i18n="askSend">Perguntar</button>
+          </form>
+        </section>
+
+        <!-- SAN Move List Card -->
+        <section class="panel-card moves-card">
+          <div class="moves-card-head">
+            <h2 class="moves-title" data-i18n="movesHistory">Histórico de lances</h2>
+            <span id="live-indicator" class="live-indicator hidden" data-i18n="reviewMode">Revisão</span>
+          </div>
+          <div id="moves-list-desktop" class="moves-list" role="region" aria-label="Lista de lances"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom-Sheet Drawer (Lances, Análise, Cor & Pergunta) -->
+  <div id="mobile-drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <section id="mobile-drawer" class="mobile-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-handle" aria-hidden="true"></div>
+    <div class="drawer-head">
+      <h2 id="drawer-title" class="drawer-title" data-i18n="movesAndAnalysis">Lances &amp; Análise</h2>
+      <button type="button" id="btn-close-drawer" class="drawer-close" aria-label="Fechar">✕</button>
+    </div>
+
+    <div class="drawer-nav-row">
+      <div class="nav-group" role="group" aria-label="Navegação de lances">
+        <button type="button" id="btn-nav-first-mobile" class="nav-btn" aria-label="Início">|&lt;</button>
+        <button type="button" id="btn-nav-prev-mobile" class="nav-btn" aria-label="Lance anterior">&lt;</button>
+        <button type="button" id="btn-nav-next-mobile" class="nav-btn" aria-label="Próximo lance">&gt;</button>
+        <button type="button" id="btn-nav-last-mobile" class="nav-btn" aria-label="Posição atual">&gt;|</button>
+      </div>
+      <label class="toggle-mini" for="eval-toggle-mobile">
+        <input type="checkbox" id="eval-toggle-mobile" class="switch-input" checked>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span data-i18n="evalBarLabel">Eval</span>
+      </label>
+    </div>
+
+    <div id="moves-list-mobile" class="moves-list moves-list--drawer"></div>
+
+    <div class="drawer-settings">
+      <span class="setting-label" data-i18n="playAsLabel">Jogar de</span>
+      <div class="segmented" id="color-selector-mobile" role="group" aria-label="Cor das peças">
+        <button type="button" class="seg-btn is-active" data-color="white" data-i18n="colorWhite">Brancas</button>
+        <button type="button" class="seg-btn" data-color="black" data-i18n="colorBlack">Pretas</button>
+        <button type="button" class="seg-btn" data-color="random" data-i18n="colorRandom">Aleatório</button>
+      </div>
+    </div>
+
+    <form id="coach-question-form-mobile" class="coach-ask-form">
+      <label class="sr-only" for="coach-question-input-mobile" data-i18n="askLabel">Perguntar ao Coach</label>
+      <input id="coach-question-input-mobile" type="text" maxlength="160" autocomplete="off" placeholder="Pergunte sobre a posição atual…" data-i18n-placeholder="askPlaceholder">
+      <button type="submit" class="ask-send-btn" data-i18n="askSend">Perguntar</button>
+    </form>
+  </section>
+
+  <script type="module" src="scripts/app.js"></script>
+</body>
+</html>
