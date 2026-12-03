@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" width="1120" height="320">
+  <g transform="scale(0.625)">
+    <circle cx="256" cy="150" r="58" fill="#fff"/>
+    <path d="M202 236H310a14 14 0 0 1 0 28h-12l14 104h50a16 16 0 0 1 16 16v20a16 16 0 0 1-16 16H166a16 16 0 0 1-16-16v-20a16 16 0 0 1 16-16h50l14-104h-28a14 14 0 0 1 0-28Z" fill="#fff"/>
+  </g>
+  <text x="372" y="226" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="190" letter-spacing="-6" fill="#fff">i.chess</text>
+</svg>
